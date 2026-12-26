@@ -11,6 +11,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `ids` argument on `BM25.search` and `BM25.scores` to restrict a query to some documents
   (unknown ids are ignored; scores are the same as without the filter).
 - `BM25.add_many` accepts `(id, text, metadata)` tuples.
+- `bm25-tiny index` warns when several inputs share an id (the last one wins).
+
+### Fixed
+
+- `bm25-tiny index` rejects JSONL ids that are not strings or integers (`null` used to become
+  the id `"None"`).
+- Search snippets start and end on whole words.
 
 ## [0.1.0] - 2026-11-04
 

@@ -54,16 +54,17 @@ indexed 4 documents into docs.json
 
 $ bm25-tiny search docs.json "exact error codes" -k 3
  1.   2.104  hybrid.md
-    …rd matching catches exact terms such as error codes, while embeddings catch para…
+    …matching catches exact terms such as error codes, while embeddings catch…
  2.   1.963  embeddings.md
-    …ry, but it can miss exact identifiers such as error codes, product names or func…
+    …but it can miss exact identifiers such as error codes, product names or function…
 
 $ bm25-tiny search docs.json "exact error codes" -k 1 --json
 {"rank": 1, "id": "hybrid.md", "score": 2.1044, "metadata": {"path": "examples/docs/hybrid.md"}}
 ```
 
 Snippets are centred on the rarest query term, so a common word like "with" does not pick the
-window. Other options:
+window, and they start and end on whole words. JSONL ids must be strings or integers; if two
+inputs use the same id, the last one wins and `index` prints a warning. Other options:
 
 ```bash
 bm25-tiny index notes/ papers/ -o i.json          # ids: notes/a.md, papers/b.md

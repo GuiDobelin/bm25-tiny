@@ -83,6 +83,9 @@ def _read_jsonl(path: Path) -> Iterator[tuple[str, str, dict]]:
                 raise ValueError(f"{path}:{lineno}: expected {{'id', 'text'}} JSON") from exc
             if not isinstance(text, str) or not isinstance(metadata, dict):
                 raise ValueError(f"{path}:{lineno}: 'text' must be a string, 'metadata' an object")
+            # Only strings and integers: str() would turn null into "None" and true into "True".
+            if isinstance(doc_id, bool) or not isinstance(doc_id, str | int) or doc_id == "":
+                raise ValueError(f"{path}:{lineno}: 'id' must be a non-empty string or an integer")
             yield str(doc_id), text, metadata
 
 
@@ -95,10 +98,17 @@ def _cmd_index(args: argparse.Namespace) -> int:
     extensions = {e if e.startswith(".") else f".{e}" for e in extensions}
     base = _id_base(args.paths)
     skipped = 0
+    duplicates: list[str] = []
+
+    def add(doc_id: str, text: str, metadata: dict) -> None:
+        if doc_id in index:
+            duplicates.append(doc_id)
+        index.add(doc_id, text, metadata)
+
     for file in _iter_files(args.paths, extensions):
         if file.suffix.lower() == ".jsonl":
             for doc_id, text, metadata in _read_jsonl(file):
-                index.add(doc_id, text, metadata)
+                add(doc_id, text, metadata)
             continue
         try:
             text = file.read_text(encoding="utf-8")
@@ -107,7 +117,13 @@ def _cmd_index(args: argparse.Namespace) -> int:
             skipped += 1
             continue
         doc_id = file.resolve().relative_to(base).as_posix()
-        index.add(doc_id, text, {"path": str(file)})
+        add(doc_id, text, {"path": str(file)})
+    if duplicates:
+        print(
+            f"warning: {len(duplicates)} duplicate id(s), the last document wins "
+            f"(first: {duplicates[0]!r})",
+            file=sys.stderr,
+        )
     if not len(index):
         print("error: no documents found to index", file=sys.stderr)
         return 1
@@ -132,12 +148,19 @@ def snippet(text: str, query: str, width: int = 80, index: BM25 | None = None) -
     for word in re.finditer(r"\S+", flat):
         for token in tokenize(word.group()):
             positions.setdefault(token, word.start())
-    start = next((positions[t] for t in terms if t in positions), 0)
-    start = max(0, start - width // 4)
-    piece = flat[start : start + width]
+    match = next((positions[t] for t in terms if t in positions), 0)
+    start = max(0, match - width // 4)
+    if start > 0 and flat[start - 1] != " ":
+        # Start at the next word instead of mid-word, without skipping past the match.
+        start = min(flat.find(" ", start) + 1 or match, match)
+    end = min(start + width, len(flat))
+    if end < len(flat) and flat[end] != " ":
+        cut = flat.rfind(" ", match, end)
+        if cut > match:
+            end = cut
     prefix = "…" if start > 0 else ""
-    suffix = "…" if start + width < len(flat) else ""
-    return f"{prefix}{piece}{suffix}"
+    suffix = "…" if end < len(flat) else ""
+    return f"{prefix}{flat[start:end]}{suffix}"
 
 
 def _cmd_search(args: argparse.Namespace) -> int:
