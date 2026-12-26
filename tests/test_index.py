@@ -305,3 +305,11 @@ def test_ids_string_is_rejected_even_when_nothing_would_match():
 def test_ids_accepts_frozenset_and_dict_keys(index):
     assert set(index.scores("lazy", ids=frozenset({"dog"}))) == {"dog"}
     assert set(index.scores("lazy", ids={"fox": 1}.keys())) == {"fox"}
+
+
+def test_metadata_getter_returns_a_copy(index):
+    index.add("m", "text", {"tags": ["a"]})
+    index.metadata("m")["tags"].append("b")
+    assert index.metadata("m") == {"tags": ["a"]}
+    assert index.metadata("fox") == {}
+    assert index.metadata("missing") is None

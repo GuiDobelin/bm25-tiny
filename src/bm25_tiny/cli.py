@@ -98,11 +98,14 @@ def _cmd_index(args: argparse.Namespace) -> int:
     extensions = {e if e.startswith(".") else f".{e}" for e in extensions}
     base = _id_base(args.paths)
     skipped = 0
-    duplicates: list[str] = []
+    duplicates = 0
+    first_duplicate = ""
 
     def add(doc_id: str, text: str, metadata: dict) -> None:
+        nonlocal duplicates, first_duplicate
         if doc_id in index:
-            duplicates.append(doc_id)
+            duplicates += 1
+            first_duplicate = first_duplicate or doc_id
         index.add(doc_id, text, metadata)
 
     for file in _iter_files(args.paths, extensions):
@@ -120,8 +123,8 @@ def _cmd_index(args: argparse.Namespace) -> int:
         add(doc_id, text, {"path": str(file)})
     if duplicates:
         print(
-            f"warning: {len(duplicates)} duplicate id(s), the last document wins "
-            f"(first: {duplicates[0]!r})",
+            f"warning: {duplicates} duplicate id(s), the last document wins "
+            f"(first: {first_duplicate!r})",
             file=sys.stderr,
         )
     if not len(index):

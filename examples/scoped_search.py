@@ -19,9 +19,9 @@ ARTICLES = [
 ]
 
 
-def visible_ids(team: str) -> set[str]:
-    """Articles a team may read: its own plus the public ones."""
-    return {doc_id for doc_id, _, meta in ARTICLES if meta["team"] in (team, "public")}
+def visible_ids(index: BM25, team: str) -> set[str]:
+    """Articles a team may read: its own plus the public ones, from the stored metadata."""
+    return {doc_id for doc_id in index if index.metadata(doc_id)["team"] in (team, "public")}
 
 
 def main() -> None:
@@ -34,7 +34,7 @@ def main() -> None:
 
     for team in ("billing", "eng"):
         print(f"[{team}] password reset")
-        for r in index.search("password reset", k=3, ids=visible_ids(team)):
+        for r in index.search("password reset", k=3, ids=visible_ids(index, team)):
             print(f"  {r.score:5.2f}  {r.id:14} ({r.metadata['team']})")
 
 
