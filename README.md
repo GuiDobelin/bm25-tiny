@@ -114,6 +114,18 @@ index.add_many([("faq-1", "Reset your password from the login page.", {"team": "
 index.search("password", ids=["faq-1", "soup"])  # only these two are considered
 ```
 
+[`examples/scoped_search.py`](examples/scoped_search.py) puts this together for a help desk
+where each team sees only its own articles plus the public ones, from one shared index:
+
+```text
+$ python examples/scoped_search.py
+[billing] password reset
+   2.06  pub-reset      (public)
+[eng] password reset
+   2.06  eng-reset      (eng)
+   2.06  pub-reset      (public)
+```
+
 BM25 scores are only comparable within a single query. To combine them with vector search,
 fuse the *rankings*, for example with reciprocal rank fusion, as
 [citerag](https://github.com/GuiDobelin/citerag) does.
