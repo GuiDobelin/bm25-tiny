@@ -196,3 +196,42 @@ def test_snippet_prefers_rarest_term():
     text = "with " + "filler " * 40 + "zebra stripes"
     assert "zebra" in snippet(text, "with zebra", width=30, index=index)
     assert "zebra" not in snippet(text, "with zebra", width=30)
+
+
+def test_snippet_cuts_at_word_boundaries():
+    text = "alpha " * 30 + "needle " + "omega " * 30
+    s = snippet(text, "needle", width=40)
+    words = s.strip("…").split(" ")
+    assert set(words) <= {"alpha", "needle", "omega"}
+    assert "needle" in words and len(s.strip("…")) <= 40
+
+
+def test_snippet_keeps_a_match_inside_one_long_word():
+    text = "x" * 100 + " needle"
+    assert snippet(text, "needle", width=20).endswith("needle")
+
+
+@pytest.mark.parametrize("doc_id", ["null", "true", '""', "1.5", '{"a": 1}'])
+def test_index_jsonl_rejects_bad_ids(tmp_path, capsys, doc_id):
+    src = tmp_path / "docs.jsonl"
+    src.write_text(f'{{"id": {doc_id}, "text": "x"}}\n', encoding="utf-8")
+    assert main(["index", str(src), "-o", str(tmp_path / "i.json")]) == 1
+    assert "docs.jsonl:1: 'id'" in capsys.readouterr().err
+
+
+def test_index_jsonl_integer_ids(tmp_path, capsys):
+    src = tmp_path / "docs.jsonl"
+    src.write_text('{"id": 7, "text": "seven"}\n', encoding="utf-8")
+    assert main(["index", str(src), "-o", str(tmp_path / "i.json")]) == 0
+    assert list(BM25.load(tmp_path / "i.json")) == ["7"]
+
+
+def test_index_warns_about_duplicate_ids(tmp_path, capsys):
+    src = tmp_path / "docs.jsonl"
+    lines = ['{"id": "a", "text": "old"}', '{"id": "b", "text": "b"}', '{"id": "a", "text": "new"}']
+    src.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    assert main(["index", str(src), "-o", str(tmp_path / "i.json")]) == 0
+    captured = capsys.readouterr()
+    assert "1 duplicate id(s)" in captured.err and "'a'" in captured.err
+    assert "indexed 2 documents" in captured.out
+    assert BM25.load(tmp_path / "i.json").get("a") == "new"
