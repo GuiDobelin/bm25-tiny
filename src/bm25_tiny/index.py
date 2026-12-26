@@ -28,6 +28,12 @@ def _read_umask() -> int:
 _UMASK = _read_umask()
 
 
+def _id_set(ids: Iterable[str]) -> set[str]:
+    if isinstance(ids, str):
+        raise TypeError("ids must be an iterable of document ids, not a single string.")
+    return ids if isinstance(ids, set) else set(ids)
+
+
 @dataclass(frozen=True)
 class Result:
     """One search hit. Scores are only comparable within the same query."""
@@ -100,11 +106,26 @@ class BM25:
         for term, tf in counts.items():
             self._postings[term][doc_id] = tf
 
-    def add_many(self, docs: Mapping[str, str] | Iterable[tuple[str, str]]) -> None:
-        """Index several documents given as a mapping or as (id, text) pairs."""
-        items = docs.items() if isinstance(docs, Mapping) else docs
-        for doc_id, text in items:
-            self.add(doc_id, text)
+    def add_many(
+        self,
+        docs: Mapping[str, str]
+        | Iterable[tuple[str, str] | tuple[str, str, Mapping[str, Any] | None]],
+    ) -> None:
+        """Index several documents.
+
+        `docs` is a mapping of id to text, or an iterable of `(id, text)` or
+        `(id, text, metadata)` tuples.
+        """
+        if isinstance(docs, Mapping):
+            for doc_id, text in docs.items():
+                self.add(doc_id, text)
+            return
+        for item in docs:
+            if isinstance(item, str) or len(item) not in (2, 3):
+                raise TypeError(
+                    "each document must be an (id, text) or (id, text, metadata) tuple."
+                )
+            self.add(*item)
 
     def remove(self, doc_id: str) -> bool:
         """Remove a document. Returns False if it was not indexed."""
@@ -141,11 +162,17 @@ class BM25:
         # The "+1" variant (as in Lucene) keeps IDF positive for terms in most documents.
         return math.log(1 + (n - df + 0.5) / (df + 0.5))
 
-    def scores(self, query: str) -> dict[str, float]:
-        """Score every document that shares at least one term with `query`."""
+    def scores(self, query: str, ids: Iterable[str] | None = None) -> dict[str, float]:
+        """Score every document that shares at least one term with `query`.
+
+        With `ids`, only those documents are scored (unknown ids are ignored). Term
+        statistics still come from the whole index, so a document gets the same score with
+        or without the filter.
+        """
         n = len(self._texts)
         if not n:
             return {}
+        allowed = None if ids is None else _id_set(ids)
         avg_length = self._total_length / n or 1.0
         result: dict[str, float] = defaultdict(float)
         # A repeated query term counts once per occurrence, as in the original formula.
@@ -154,18 +181,28 @@ class BM25:
             if not postings:
                 continue
             idf = self._idf(term)
-            for doc_id, tf in postings.items():
+            if allowed is None:
+                matches: Iterable[tuple[str, int]] = postings.items()
+            elif len(allowed) < len(postings):
+                matches = ((d, postings[d]) for d in allowed if d in postings)
+            else:
+                matches = ((d, tf) for d, tf in postings.items() if d in allowed)
+            for doc_id, tf in matches:
                 norm = 1 - self.b + self.b * self._lengths[doc_id] / avg_length
                 tf_part = tf * (self.k1 + 1) / (tf + self.k1 * norm) + self.delta
                 result[doc_id] += qtf * idf * tf_part
         return dict(result)
 
-    def search(self, query: str, k: int = 10) -> list[Result]:
-        """Return up to `k` best-matching documents, highest score first."""
+    def search(self, query: str, k: int = 10, ids: Iterable[str] | None = None) -> list[Result]:
+        """Return up to `k` best-matching documents, highest score first.
+
+        `ids` restricts the search to those documents, for example the ones a user may see.
+        """
         if k <= 0:
             return []
+        hits = self.scores(query, ids).items()
         # Ties break on id so the ranking is deterministic.
-        best = heapq.nsmallest(k, self.scores(query).items(), key=lambda item: (-item[1], item[0]))
+        best = heapq.nsmallest(k, hits, key=lambda item: (-item[1], item[0]))
         return [
             Result(
                 id=doc_id,
