@@ -31,7 +31,7 @@ _UMASK = _read_umask()
 def _id_set(ids: Iterable[str]) -> set[str]:
     if isinstance(ids, str):
         raise TypeError("ids must be an iterable of document ids, not a single string.")
-    return ids if isinstance(ids, set) else set(ids)
+    return ids if isinstance(ids, (set, frozenset)) else set(ids)
 
 
 @dataclass(frozen=True)
@@ -114,17 +114,19 @@ class BM25:
         """Index several documents.
 
         `docs` is a mapping of id to text, or an iterable of `(id, text)` or
-        `(id, text, metadata)` tuples.
+        `(id, text, metadata)` tuples. Nothing is indexed if any item is malformed.
         """
-        if isinstance(docs, Mapping):
-            for doc_id, text in docs.items():
-                self.add(doc_id, text)
-            return
-        for item in docs:
-            if isinstance(item, str) or len(item) not in (2, 3):
+        items = list(docs.items() if isinstance(docs, Mapping) else docs)
+        # Check the whole batch first, so a bad item never leaves it half indexed.
+        for item in items:
+            if not isinstance(item, (tuple, list)) or len(item) not in (2, 3):
                 raise TypeError(
-                    "each document must be an (id, text) or (id, text, metadata) tuple."
+                    "each document must be an (id, text) or (id, text, metadata) tuple, "
+                    f"not {type(item).__name__}."
                 )
+            if not (isinstance(item[0], str) and isinstance(item[1], str)):
+                raise TypeError("document ids and texts must be strings.")
+        for item in items:
             self.add(*item)
 
     def remove(self, doc_id: str) -> bool:
@@ -169,10 +171,10 @@ class BM25:
         statistics still come from the whole index, so a document gets the same score with
         or without the filter.
         """
-        n = len(self._texts)
-        if not n:
-            return {}
         allowed = None if ids is None else _id_set(ids)
+        n = len(self._texts)
+        if not n or allowed is not None and not allowed:
+            return {}
         avg_length = self._total_length / n or 1.0
         result: dict[str, float] = defaultdict(float)
         # A repeated query term counts once per occurrence, as in the original formula.
@@ -198,6 +200,8 @@ class BM25:
 
         `ids` restricts the search to those documents, for example the ones a user may see.
         """
+        if ids is not None:
+            ids = _id_set(ids)
         if k <= 0:
             return []
         hits = self.scores(query, ids).items()

@@ -282,3 +282,26 @@ def test_add_many_accepts_metadata_tuples():
 def test_add_many_rejects_malformed_items(item):
     with pytest.raises(TypeError, match="tuple"):
         BM25().add_many([item])
+
+
+@pytest.mark.parametrize("item", [{"id": "a", "text": "hello"}, (x for x in "ab"), 7])
+def test_add_many_rejects_non_tuple_items(item):
+    with pytest.raises(TypeError, match="tuple"):
+        BM25().add_many([item])
+
+
+def test_add_many_is_all_or_nothing(index):
+    with pytest.raises(TypeError):
+        index.add_many([("new", "fresh text"), ("bad", 42)])
+    assert "new" not in index
+
+
+def test_ids_string_is_rejected_even_when_nothing_would_match():
+    for k in (0, 5):
+        with pytest.raises(TypeError, match="single string"):
+            BM25().search("x", k=k, ids="doc")
+
+
+def test_ids_accepts_frozenset_and_dict_keys(index):
+    assert set(index.scores("lazy", ids=frozenset({"dog"}))) == {"dog"}
+    assert set(index.scores("lazy", ids={"fox": 1}.keys())) == {"fox"}
