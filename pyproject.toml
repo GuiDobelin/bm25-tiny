@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "bm25-tiny"
-version = "0.1.0"
+version = "0.1.1"
 description = "Okapi BM25 search in pure Python with zero dependencies: index, query, persist."
 readme = "README.md"
 license = "MIT"

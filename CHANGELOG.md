@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-26
+
 ### Added
 
 - `ids` argument on `BM25.search` and `BM25.scores` to restrict a query to some documents
