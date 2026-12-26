@@ -104,6 +104,15 @@ index = BM25.load("recipes.json")
 index.scores("rice")  # {"risotto": 0.836}: raw scores, e.g. for fusion
 ```
 
+Restrict a query to some documents, for example the ones the current user may see, with
+`ids`. Term statistics still come from the whole index, so a document scores the same with
+or without the filter. `add_many` also takes `(id, text, metadata)` tuples:
+
+```python
+index.add_many([("faq-1", "Reset your password from the login page.", {"team": "support"})])
+index.search("password", ids=["faq-1", "soup"])  # only these two are considered
+```
+
 BM25 scores are only comparable within a single query. To combine them with vector search,
 fuse the *rankings*, for example with reciprocal rank fusion, as
 [citerag](https://github.com/GuiDobelin/citerag) does.
