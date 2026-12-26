@@ -242,3 +242,43 @@ def test_search_matches_full_sort_for_any_k():
     full = idx.search("common", k=100)
     for k in (1, 7, 50):
         assert idx.search("common", k=k) == full[:k]
+
+
+def test_ids_restrict_search_without_changing_scores(index):
+    full = index.scores("lazy dog")
+    assert index.scores("lazy dog", ids=["fox"]) == {"fox": full["fox"]}
+    assert [r.id for r in index.search("lazy dog", ids={"fox", "cat"})] == ["fox"]
+
+
+def test_ids_filter_ignores_unknown_and_handles_empty(index):
+    assert index.search("lazy dog", ids=["missing"]) == []
+    assert index.search("lazy dog", ids=[]) == []
+    assert set(index.scores("lazy", ids=iter(["dog", "fox", "nope"]))) == {"dog", "fox"}
+
+
+def test_ids_filter_matches_full_search_for_small_and_large_subsets():
+    idx = BM25()
+    idx.add_many(
+        (f"d{i}", "common " + ("rare " if i % 3 == 0 else "") + f"w{i}") for i in range(30)
+    )
+    for subset in ({"d0", "d3"}, {f"d{i}" for i in range(28)}):
+        expected = {d: s for d, s in idx.scores("common rare").items() if d in subset}
+        assert idx.scores("common rare", ids=subset) == expected
+
+
+def test_ids_rejects_single_string(index):
+    with pytest.raises(TypeError, match="single string"):
+        index.search("dog", ids="dog")
+
+
+def test_add_many_accepts_metadata_tuples():
+    idx = BM25()
+    idx.add_many([("a", "red apple", {"lang": "en"}), ("b", "green apple"), ("c", "pear", None)])
+    assert [r.metadata for r in idx.search("apple")] == [{"lang": "en"}, {}]
+    assert idx.search("pear")[0].metadata == {}
+
+
+@pytest.mark.parametrize("item", ["ab", ("a",), ("a", "text", {}, "extra")])
+def test_add_many_rejects_malformed_items(item):
+    with pytest.raises(TypeError, match="tuple"):
+        BM25().add_many([item])
