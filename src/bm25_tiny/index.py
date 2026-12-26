@@ -148,6 +148,11 @@ class BM25:
         """Return the stored text of a document, or None."""
         return self._texts.get(doc_id)
 
+    def metadata(self, doc_id: str) -> dict[str, Any] | None:
+        """Return a copy of a document's metadata, or None if it is not indexed."""
+        meta = self._metadata.get(doc_id)
+        return None if meta is None else copy.deepcopy(meta)
+
     def idf(self, word: str) -> float:
         """Inverse document frequency of a single word, normalized like the documents.
 

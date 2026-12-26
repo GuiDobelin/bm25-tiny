@@ -10,7 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - `ids` argument on `BM25.search` and `BM25.scores` to restrict a query to some documents
   (unknown ids are ignored; scores are the same as without the filter).
-- `BM25.add_many` accepts `(id, text, metadata)` tuples.
+- `BM25.add_many` accepts `(id, text, metadata)` tuples, and `BM25.metadata(id)` returns a
+  document's metadata.
 - `bm25-tiny index` warns when several inputs share an id (the last one wins).
 - `examples/scoped_search.py`: per-team search over one shared index, with its output checked
   against the README by a test.

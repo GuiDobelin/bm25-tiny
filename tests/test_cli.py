@@ -235,3 +235,12 @@ def test_index_warns_about_duplicate_ids(tmp_path, capsys):
     assert "1 duplicate id(s)" in captured.err and "'a'" in captured.err
     assert "indexed 2 documents" in captured.out
     assert BM25.load(tmp_path / "i.json").get("a") == "new"
+
+
+def test_duplicate_warning_spans_files_and_jsonl(tmp_path, capsys):
+    (tmp_path / "a.md").write_text("from file", encoding="utf-8")
+    (tmp_path / "b.jsonl").write_text('{"id": "a.md", "text": "from jsonl"}\n', encoding="utf-8")
+    args = [str(tmp_path / "a.md"), str(tmp_path / "b.jsonl")]
+    assert main(["index", *args, "-o", str(tmp_path / "i.json")]) == 0
+    assert "1 duplicate id(s)" in capsys.readouterr().err
+    assert BM25.load(tmp_path / "i.json").get("a.md") == "from jsonl"

@@ -112,6 +112,7 @@ or without the filter. `add_many` also takes `(id, text, metadata)` tuples:
 ```python
 index.add_many([("faq-1", "Reset your password from the login page.", {"team": "support"})])
 index.search("password", ids=["faq-1", "soup"])  # only these two are considered
+index.metadata("faq-1")  # {"team": "support"}
 ```
 
 [`examples/scoped_search.py`](examples/scoped_search.py) puts this together for a help desk
